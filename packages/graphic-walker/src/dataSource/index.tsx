@@ -5,7 +5,7 @@ import { downloadBlob } from '../utils/save';
 import GwFile from './dataSelection/gwFile';
 import DataSelection from './dataSelection';
 import DropdownSelect from '../components/dropdownSelect';
-import { IUIThemeConfig, IComputationFunction, IDarkMode, IDataSourceEventType, IDataSourceProvider, IMutField, IThemeKey } from '../interfaces';
+import { IUIThemeConfig, IComputationFunction, IDarkMode, IDataSourceEventType, IDataSourceProvider, IMutField, IThemeKey, ISegmentKey } from '../interfaces';
 import { ShadowDom } from '../shadow-dom';
 import { CommonStore } from '../store/commonStore';
 import { VizSpecStore } from '../store/visualSpecStore';
@@ -202,6 +202,12 @@ export function DataSourceSegmentComponent(props: {
     useEffect(() => {
         commonStore.setDisplayOffset(props.displayOffset);
     }, [props.displayOffset, commonStore]);
+
+    useEffect(() => {
+        if (selectedId) {
+            vizSpecStoreRef.current?.setSegmentKey(ISegmentKey.vis);
+        }
+    }, [selectedId]);
 
     const onLoad = useMemo(() => {
         const importFile = props.provider.onImportFile;
