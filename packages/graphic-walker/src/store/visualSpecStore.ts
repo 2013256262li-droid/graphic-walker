@@ -710,46 +710,69 @@ export class VizSpecStore {
         this.visList.forEach((vis, visIndex) => {
             const chart = vis.now;
             
-            let chartDiff: Partial<IMutField> = {};
-            if (updatedDiffMeta.semanticType) {
-                chartDiff.semanticType = updatedDiffMeta.semanticType;
-            }
-            if (updatedDiffMeta.analyticType) {
-                chartDiff.analyticType = updatedDiffMeta.analyticType;
-            }
-            if (updatedDiffMeta.name !== undefined) {
-                chartDiff.name = updatedDiffMeta.name;
-            }
-            
-            if (Object.keys(chartDiff).length > 0) {
-                this.visList[visIndex] = performers.editAllField(vis, fid, chartDiff);
-            }
+            const dimIndex = chart.encodings.dimensions.findIndex((f) => f.fid === fid);
+            const meaIndex = chart.encodings.measures.findIndex((f) => f.fid === fid);
             
             if (needMove && newAnalyticType) {
-                const currentVis = this.visList[visIndex];
-                const currentChart = currentVis.now;
-                
-                const currentDimIndex = currentChart.encodings.dimensions.findIndex((f) => f.fid === fid);
-                const currentMeaIndex = currentChart.encodings.measures.findIndex((f) => f.fid === fid);
-                
-                if (newAnalyticType === 'measure' && currentDimIndex >= 0) {
+                if (newAnalyticType === 'measure' && dimIndex >= 0) {
+                    let fieldDiff: Partial<IMutField> = {};
+                    if (updatedDiffMeta.semanticType) {
+                        fieldDiff.semanticType = updatedDiffMeta.semanticType;
+                    }
+                    if (updatedDiffMeta.name !== undefined) {
+                        fieldDiff.name = updatedDiffMeta.name;
+                    }
+                    
+                    let currentVis = vis;
+                    if (Object.keys(fieldDiff).length > 0) {
+                        currentVis = performers.editAllField(currentVis, fid, fieldDiff);
+                    }
+                    
                     this.visList[visIndex] = performers.moveField(
                         currentVis, 
                         'dimensions', 
-                        currentDimIndex, 
+                        dimIndex, 
                         'measures', 
-                        currentChart.encodings.measures.length,
+                        chart.encodings.measures.length,
                         null
                     );
-                } else if (newAnalyticType === 'dimension' && currentMeaIndex >= 0) {
+                } else if (newAnalyticType === 'dimension' && meaIndex >= 0) {
+                    let fieldDiff: Partial<IMutField> = {};
+                    if (updatedDiffMeta.semanticType) {
+                        fieldDiff.semanticType = updatedDiffMeta.semanticType;
+                    }
+                    if (updatedDiffMeta.name !== undefined) {
+                        fieldDiff.name = updatedDiffMeta.name;
+                    }
+                    
+                    let currentVis = vis;
+                    if (Object.keys(fieldDiff).length > 0) {
+                        currentVis = performers.editAllField(currentVis, fid, fieldDiff);
+                    }
+                    
                     this.visList[visIndex] = performers.moveField(
                         currentVis, 
                         'measures', 
-                        currentMeaIndex, 
+                        meaIndex, 
                         'dimensions', 
-                        currentChart.encodings.dimensions.length,
+                        chart.encodings.dimensions.length,
                         null
                     );
+                }
+            } else {
+                let fieldDiff: Partial<IMutField> = {};
+                if (updatedDiffMeta.semanticType) {
+                    fieldDiff.semanticType = updatedDiffMeta.semanticType;
+                }
+                if (updatedDiffMeta.analyticType) {
+                    fieldDiff.analyticType = updatedDiffMeta.analyticType;
+                }
+                if (updatedDiffMeta.name !== undefined) {
+                    fieldDiff.name = updatedDiffMeta.name;
+                }
+                
+                if (Object.keys(fieldDiff).length > 0) {
+                    this.visList[visIndex] = performers.editAllField(vis, fid, fieldDiff);
                 }
             }
         });
