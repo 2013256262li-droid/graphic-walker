@@ -690,7 +690,73 @@ export class VizSpecStore {
                 field[mk] = diffMeta[mk];
             }
         }
-        this.onMetaChange?.(fid, diffMeta);
+        
+        let updatedDiffMeta = { ...diffMeta };
+        let needMove = false;
+        let newAnalyticType: IMutField['analyticType'] | undefined;
+        
+        if (diffMeta.semanticType) {
+            newAnalyticType = diffMeta.semanticType === 'quantitative' ? 'measure' : 'dimension';
+            if (field && field.analyticType !== newAnalyticType) {
+                field.analyticType = newAnalyticType;
+                updatedDiffMeta.analyticType = newAnalyticType;
+                needMove = true;
+            }
+        }
+        
+        this.visList.forEach((vis, visIndex) => {
+            const chart = vis.now;
+            
+            const dimIndex = chart.encodings.dimensions.findIndex((f) => f.fid === fid);
+            const meaIndex = chart.encodings.measures.findIndex((f) => f.fid === fid);
+            
+            let newDiff: Partial<IMutField> = {};
+            if (updatedDiffMeta.semanticType) {
+                newDiff.semanticType = updatedDiffMeta.semanticType;
+            }
+            if (updatedDiffMeta.analyticType) {
+                newDiff.analyticType = updatedDiffMeta.analyticType;
+            }
+            if (updatedDiffMeta.name !== undefined) {
+                newDiff.name = updatedDiffMeta.name;
+            }
+            
+            if (Object.keys(newDiff).length > 0) {
+                this.visList[visIndex] = performers.editAllField(vis, fid, newDiff);
+            }
+            
+            if (needMove && newAnalyticType) {
+                const currentVis = this.visList[visIndex];
+                const currentChart = currentVis.now;
+                
+                const currentDimIndex = currentChart.encodings.dimensions.findIndex((f) => f.fid === fid);
+                const currentMeaIndex = currentChart.encodings.measures.findIndex((f) => f.fid === fid);
+                
+                if (newAnalyticType === 'measure' && currentDimIndex >= 0) {
+                    const fieldToMove = currentChart.encodings.dimensions[currentDimIndex];
+                    this.visList[visIndex] = performers.moveField(
+                        currentVis, 
+                        'dimensions', 
+                        currentDimIndex, 
+                        'measures', 
+                        currentChart.encodings.measures.length,
+                        null
+                    );
+                } else if (newAnalyticType === 'dimension' && currentMeaIndex >= 0) {
+                    const fieldToMove = currentChart.encodings.measures[currentMeaIndex];
+                    this.visList[visIndex] = performers.moveField(
+                        currentVis, 
+                        'measures', 
+                        currentMeaIndex, 
+                        'dimensions', 
+                        currentChart.encodings.dimensions.length,
+                        null
+                    );
+                }
+            }
+        });
+        
+        this.onMetaChange?.(fid, updatedDiffMeta);
     }
 
     openRemoveConfirmModal(index: number) {
