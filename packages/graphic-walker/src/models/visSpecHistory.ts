@@ -299,7 +299,20 @@ const actions: {
         return mutPath(data, `encodings.${channel}`, (a) => a.concat(newField));
     },
     [Methods.changeSemanticType]: (data, channel, index, semanticType) => {
-        return mutPath(data, `encodings.${channel}`, (f) => replace(f, index, (x) => ({ ...x, semanticType })));
+        const analyticType = semanticType === 'quantitative' ? 'measure' : 'dimension';
+        const targetChannel = analyticType === 'dimension' ? 'dimensions' : 'measures';
+        
+        if (channel === targetChannel) {
+            return mutPath(data, `encodings.${channel}`, (f) => replace(f, index, (x) => ({ ...x, semanticType, analyticType })));
+        } else {
+            const oriField = data.encodings[channel][index];
+            const field = { ...oriField, semanticType, analyticType };
+            return mutPath(data, 'encodings', (e) => ({
+                ...e,
+                [channel]: remove(data.encodings[channel], index),
+                [targetChannel]: insert(data.encodings[targetChannel], field, data.encodings[targetChannel].length),
+            }));
+        }
     },
     [Methods.setFilterAggregator]: (data, index, aggName) => {
         return mutPath(data, `encodings.filters`, (f) =>
