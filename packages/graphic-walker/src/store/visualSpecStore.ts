@@ -685,44 +685,44 @@ export class VizSpecStore {
 
     updateCurrentDatasetMetas(fid: string, diffMeta: Partial<IMutField>) {
         const field = this.meta.find((f) => f.fid === fid);
-        if (field) {
-            for (let mk in diffMeta) {
-                field[mk] = diffMeta[mk];
-            }
+        if (!field) {
+            this.onMetaChange?.(fid, diffMeta);
+            return;
         }
         
         let updatedDiffMeta = { ...diffMeta };
         let needMove = false;
         let newAnalyticType: IMutField['analyticType'] | undefined;
+        const originalAnalyticType = field.analyticType;
         
         if (diffMeta.semanticType) {
             newAnalyticType = diffMeta.semanticType === 'quantitative' ? 'measure' : 'dimension';
-            if (field && field.analyticType !== newAnalyticType) {
-                field.analyticType = newAnalyticType;
-                updatedDiffMeta.analyticType = newAnalyticType;
+            updatedDiffMeta.analyticType = newAnalyticType;
+            if (originalAnalyticType !== newAnalyticType) {
                 needMove = true;
             }
+        }
+        
+        for (let mk in updatedDiffMeta) {
+            (field as any)[mk] = updatedDiffMeta[mk];
         }
         
         this.visList.forEach((vis, visIndex) => {
             const chart = vis.now;
             
-            const dimIndex = chart.encodings.dimensions.findIndex((f) => f.fid === fid);
-            const meaIndex = chart.encodings.measures.findIndex((f) => f.fid === fid);
-            
-            let newDiff: Partial<IMutField> = {};
+            let chartDiff: Partial<IMutField> = {};
             if (updatedDiffMeta.semanticType) {
-                newDiff.semanticType = updatedDiffMeta.semanticType;
+                chartDiff.semanticType = updatedDiffMeta.semanticType;
             }
             if (updatedDiffMeta.analyticType) {
-                newDiff.analyticType = updatedDiffMeta.analyticType;
+                chartDiff.analyticType = updatedDiffMeta.analyticType;
             }
             if (updatedDiffMeta.name !== undefined) {
-                newDiff.name = updatedDiffMeta.name;
+                chartDiff.name = updatedDiffMeta.name;
             }
             
-            if (Object.keys(newDiff).length > 0) {
-                this.visList[visIndex] = performers.editAllField(vis, fid, newDiff);
+            if (Object.keys(chartDiff).length > 0) {
+                this.visList[visIndex] = performers.editAllField(vis, fid, chartDiff);
             }
             
             if (needMove && newAnalyticType) {
@@ -733,7 +733,6 @@ export class VizSpecStore {
                 const currentMeaIndex = currentChart.encodings.measures.findIndex((f) => f.fid === fid);
                 
                 if (newAnalyticType === 'measure' && currentDimIndex >= 0) {
-                    const fieldToMove = currentChart.encodings.dimensions[currentDimIndex];
                     this.visList[visIndex] = performers.moveField(
                         currentVis, 
                         'dimensions', 
@@ -743,7 +742,6 @@ export class VizSpecStore {
                         null
                     );
                 } else if (newAnalyticType === 'dimension' && currentMeaIndex >= 0) {
-                    const fieldToMove = currentChart.encodings.measures[currentMeaIndex];
                     this.visList[visIndex] = performers.moveField(
                         currentVis, 
                         'measures', 
@@ -787,7 +785,17 @@ export class VizSpecStore {
     }
 
     changeSemanticType(stateKey: keyof Omit<DraggableFieldState, 'filters'>, index: number, semanticType: ISemanticType) {
+        const field = this.currentEncodings[stateKey][index];
+        const analyticType = semanticType === 'quantitative' ? 'measure' : 'dimension';
+        
         this.visList[this.visIndex] = performers.changeSemanticType(this.visList[this.visIndex], stateKey, index, semanticType);
+        
+        const metaField = this.meta.find((f) => f.fid === field.fid);
+        if (metaField) {
+            metaField.semanticType = semanticType;
+            metaField.analyticType = analyticType;
+            this.onMetaChange?.(field.fid, { semanticType, analyticType });
+        }
     }
 
     updatePaint(paintMap: IPaintMapV2 | null, name: string) {
